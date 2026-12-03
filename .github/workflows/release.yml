@@ -5,6 +5,13 @@ on:
     tags:
       - "v*"
 
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag whose Linux repositories should be republished"
+        required: true
+        type: string
+
 permissions:
   contents: write
 
@@ -14,6 +21,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml # gofmt, vet, build, race tests — must pass first
 
   goreleaser:
@@ -93,6 +101,10 @@ jobs:
         run: gh release upload "${{ github.ref_name }}" -R "${{ github.repository }}" dwshell_*_windows_amd64.msi --clobber
 
   pages:
+    # Recovery publishes existing packages only: never rebuild or overwrite a release.
+    if: >-
+      always() && !cancelled() &&
+      (needs.goreleaser.result == 'success' || github.event_name == 'workflow_dispatch')
     needs: goreleaser
     runs-on: ubuntu-latest
     permissions:
@@ -111,9 +123,12 @@ jobs:
       - name: Download release packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
+          [[ "$RELEASE_TAG" == v* ]] || { echo "Expected an existing v* release tag" >&2; exit 1; }
+          gh release view "$RELEASE_TAG" -R "${{ github.repository }}" >/dev/null
           mkdir -p pkgs
-          gh release download "${{ github.ref_name }}" -R "${{ github.repository }}" \
+          gh release download "$RELEASE_TAG" -R "${{ github.repository }}" \
             --pattern '*.deb' --pattern '*.rpm' --pattern '*.apk' --dir pkgs
           ls -l pkgs
 

@@ -11,7 +11,8 @@ cp "$rpm_dir"/*.rpm "$yum/"
 cat > "$HOME/.rpmmacros" <<EOF
 %_signature gpg
 %_gpg_name $GPG_FPR
-%__gpg_sign_cmd %{__gpg} gpg --batch --no-armor --pinentry-mode loopback --no-secmem-warning -u "%{_gpg_name}" --detach-sign -o %{__signature_filename} %{__plaintext_filename}
+# RPM executes the expanded command directly: do not add a second argv[0].
+%__gpg_sign_cmd %{__gpg} --batch --no-armor --pinentry-mode loopback --no-secmem-warning -u "%{_gpg_name}" --detach-sign -o %{__signature_filename} %{__plaintext_filename}
 EOF
 rpm --addsign "$yum"/*.rpm
 
