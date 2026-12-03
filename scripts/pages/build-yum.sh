@@ -11,8 +11,9 @@ cp "$rpm_dir"/*.rpm "$yum/"
 cat > "$HOME/.rpmmacros" <<EOF
 %_signature gpg
 %_gpg_name $GPG_FPR
-# RPM executes the expanded command directly: do not add a second argv[0].
-%__gpg_sign_cmd %{__gpg} --batch --no-armor --pinentry-mode loopback --no-secmem-warning -u "%{_gpg_name}" --detach-sign -o %{__signature_filename} %{__plaintext_filename}
+# Keep RPM's version-specific signing command (filename macros changed in RPM 4.20).
+%_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback
+%_gpg_digest_algo sha256
 EOF
 rpm --addsign "$yum"/*.rpm
 
