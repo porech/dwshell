@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -331,5 +332,29 @@ func TestNativeDpkgOwnership(t *testing.T) {
 	os.WriteFile(portable, before, 0755)
 	if command := Manager(portable); command != "" {
 		t.Fatal("portable copy mistaken for APT installation", command)
+	}
+}
+
+func TestGoInstallProvenance(t *testing.T) {
+	for _, tc := range []struct {
+		name, version, source, revision string
+		want                            bool
+	}{
+		{"module proxy go install", "v1.4.3", "", "", true},
+		{"tagged source build", "v1.4.3", "", "2cd02e4", false},
+		{"release archive with VCS", "v1.4.3", "archive", "2cd02e4", false},
+		{"release archive without VCS", "v1.4.3", "archive", "", false},
+		{"development", "(devel)", "", "", false},
+		{"pseudo-version", "v1.4.3-0.20261209163749-fdabeeb52025", "", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bi := &debug.BuildInfo{Main: debug.Module{Path: "github.com/porech/dwshell", Version: tc.version}}
+			if tc.revision != "" {
+				bi.Settings = []debug.BuildSetting{{Key: "vcs.revision", Value: tc.revision}}
+			}
+			if got := goInstalled(bi, tc.source); got != tc.want {
+				t.Fatalf("goInstalled=%v want %v", got, tc.want)
+			}
+		})
 	}
 }
