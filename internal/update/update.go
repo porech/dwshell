@@ -276,6 +276,13 @@ func Manager(exe string) string {
 	return ManagedCommand(exe, runtime.GOOS, func(program string, args ...string) bool {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
+		// Do not lose package ownership merely because a script has a minimal PATH.
+		for _, dir := range []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"} {
+			absolute := filepath.Join(dir, program)
+			if _, err := os.Stat(absolute); err == nil {
+				return exec.CommandContext(ctx, absolute, args...).Run() == nil
+			}
+		}
 		return exec.CommandContext(ctx, program, args...).Run() == nil
 	})
 }

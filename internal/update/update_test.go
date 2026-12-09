@@ -306,6 +306,7 @@ func TestNativeDpkgOwnership(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Fatal("Linux fixture on another platform")
 	}
+	t.Setenv("PATH", "")
 	if command := Manager(exe); !strings.Contains(command, "apt install --only-upgrade dwshell") {
 		t.Fatal(command)
 	}
