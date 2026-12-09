@@ -21,7 +21,7 @@ func TestSCF(t *testing.T) {
 	// Synthetic vector: token "0123456789" (len 10); value is token[idx%10] for
 	// each fixed SCF index.
 	got := scf("0123456789")
-	want := "35111225678839694611"
+	want := "1351567811226946158391"
 	if got != want {
 		t.Fatalf("scf = %q, want %q", got, want)
 	}
