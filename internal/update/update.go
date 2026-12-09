@@ -194,6 +194,7 @@ func Select(r Release, current string, prefs Preferences, platform, arch string)
 
 func HTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		req.Header.Del("Authorization") // Never forward an optional API credential on redirects.
 		if len(via) >= 10 || req.URL.Scheme != "https" {
 			return fmt.Errorf("unsafe release redirect")
 		}
@@ -207,6 +208,13 @@ func get(ctx context.Context, client *http.Client, url string, max int64) ([]byt
 	}
 	req.Header.Set("User-Agent", "dwshell-updater")
 	req.Header.Set("Accept", "application/vnd.github+json")
+	// Optional for CI/shared-IP rate limits, never required for normal use. Send
+	// only to the exact release API endpoint, never to downloads or other hosts.
+	if url == API {
+		if token := os.Getenv("DWSHELL_GITHUB_TOKEN"); token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err

@@ -358,3 +358,30 @@ func TestGoInstallProvenance(t *testing.T) {
 		})
 	}
 }
+
+func TestOptionalTokenOnlyForExactAPI(t *testing.T) {
+	t.Setenv("DWSHELL_GITHUB_TOKEN", "test-token")
+	for _, url := range []string{API, repository + "/releases/download/v1.4.4/asset", "https://api.github.com/other", "https://example.invalid/"} {
+		c := &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+			want := ""
+			if url == API {
+				want = "Bearer test-token"
+			}
+			if got := r.Header.Get("Authorization"); got != want {
+				t.Fatalf("credential scope mismatch for %s", url)
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok")), Header: make(http.Header)}, nil
+		})}
+		if _, err := get(context.Background(), c, url, 10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req, _ := http.NewRequest("GET", "https://api.github.com/redirect", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	if err := HTTPClient(time.Second).CheckRedirect(req, nil); err != nil {
+		t.Fatal(err)
+	}
+	if req.Header.Get("Authorization") != "" {
+		t.Fatal("credential forwarded on redirect")
+	}
+}

@@ -467,6 +467,9 @@ Manual `update` / `update --check` ignore the startup opt-out and skipped versio
 are omitted for noninteractive sessions, JSON, `-c`, help and version; update
 messages and prompts always go to stderr. Startup network errors are nonfatal
 and the check has a three-second timeout. There is no unattended installation.
+For CI/shared-IP API rate limits, `DWSHELL_GITHUB_TOKEN` is an optional GitHub
+credential, sent only to the exact release API endpoint and never forwarded to
+downloads or redirects; normal use requires no token.
 
 **Installation ownership matters:** dwshell checks the executable actually in
 use (after resolving symlinks), not merely which package managers are installed.

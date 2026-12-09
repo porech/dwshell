@@ -68,6 +68,7 @@ jobs:
           DISPLAY: ''
           WAYLAND_DISPLAY: ''
           GH_TOKEN: ${{ github.token }}
+          DWSHELL_GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           expected=$(gh api repos/porech/dwshell/releases/latest --jq .tag_name)
