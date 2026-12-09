@@ -53,6 +53,7 @@ func indexByte(s string, b byte) int {
 const usage = `dwshell — remote shell over DWService
 
 Usage:
+  dwshell update [--check|--yes|--enable|--disable|--skip V|--reset-skip]
   dwshell login [--user U] [--no-trusted]     Authenticate and persist the session
   dwshell logout [--all]                      Forget stored credentials
   dwshell account list|default|rm             Manage accounts (only if you log in with several)
@@ -130,7 +131,13 @@ func run() int {
 		return 0
 	}
 
+	if handled, code := automaticUpdates(os.Args[1:], command); handled {
+		return code
+	}
+
 	switch command {
+	case "update":
+		return runUpdate(ctx, sub())
 	case "help":
 		fmt.Print(usage)
 		return 0

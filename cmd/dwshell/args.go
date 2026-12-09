@@ -11,6 +11,7 @@ import "strings"
 // package's own source and holds this list to the flags actually registered.
 var valueFlags = map[string]bool{
 	"account":     true,
+	"skip":        true,
 	"c":           true,
 	"config":      true,
 	"description": true,
