@@ -442,3 +442,59 @@ DWService.
 > Note for contributors: never commit DWService's client/agent source or assets.
 > A local `/.reverse-engineering/` scratch directory (if you recreate one) is
 > git-ignored for this reason.
+
+## Updates
+
+Stable release binaries check for a new stable GitHub release on interactive
+startup. Like [ActionLay](https://github.com/porech/actionlay), dwshell offers
+**Yes / Not now / Skip this version / Don't ask again**. Downloads are bounded,
+matched to the OS/CPU and verified against GitHub's SHA-256 asset digest before
+staging a replacement. Drafts, prereleases and development builds are excluded.
+No browser, DWService login, background daemon or scheduler is required.
+
+```sh
+dwshell update --check        # explicit check, no installation
+dwshell update               # check and ask before installing
+dwshell update --yes         # explicitly accept installation without a TTY
+dwshell update --disable     # don't ask again at startup
+dwshell update --enable      # restore startup checks
+dwshell update --skip 1.5.0   # skip one stable release
+dwshell update --reset-skip   # ask again for skipped releases
+```
+
+Manual `update` / `update --check` ignore the startup opt-out and skipped version.
+`DWSHELL_NO_UPDATE=1` suppresses startup checks for one invocation. Automatic checks
+are omitted for noninteractive sessions, JSON, `-c`, help and version; update
+messages and prompts always go to stderr. Startup network errors are nonfatal
+and the check has a three-second timeout. There is no unattended installation.
+
+**Installation ownership matters:** dwshell checks the executable actually in
+use (after resolving symlinks), not merely which package managers are installed.
+APT/DEB, RPM, pacman, APK, Homebrew, Scoop, tagged `go install` and the Windows MSI
+installation receive an availability notice and the appropriate update command;
+the updater never overwrites their executable or escalates privileges. For a
+locally installed package without a configured repository, install the new package
+from [Releases](https://github.com/porech/dwshell/releases/latest) with your package
+manager. A separate portable archive copy can still update itself.
+
+Portable Linux/macOS binaries are staged beside the executable and atomically
+renamed, preserving executable permissions. Portable Windows binaries use an
+unelevated PowerShell helper after exit, with rollback on replacement failure;
+errors are reported at the next interactive startup. Unlike a GUI restart,
+dwshell exits after an accepted update: **run it again yourself**. A pending
+remote command is never executed or replayed by the updater. Permission failures
+leave the original binary intact; no `sudo` or UAC request is made.
+
+Preferences are separate from DWService credentials: the user configuration
+folder's `dwshell/updates.json`, or `<custom --config path>.updates.json`.
+An agent actually named `update` remains accessible as `dwshell shell update`.
+
+### Try the next release before merging
+
+The PR's `updater-native` CI jobs publish `updater-preview-*` artifacts (14-day
+retention). Extract the matching preview (on Unix, `chmod +x dwshell`) to a **separate writable folder**, not
+over a package-managed install. It reports the current stable base version but
+includes the updater. When the next stable release is published, run
+`./dwshell update --check`, then `./dwshell update` (Windows: `./dwshell.exe`).
+The offered archive must contain dwshell's updater too if subsequent releases
+are expected to continue self-updating. No release or tag is created by this PR.

@@ -35,3 +35,72 @@ jobs:
 
       - name: test
         run: go test -race ./...
+
+  updater-native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install disposable package-ownership fixture
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/package/DEBIAN" "$RUNNER_TEMP/package/usr/bin"
+          printf 'Package: dwshell\nVersion: 0.0.1\nArchitecture: all\nMaintainer: Test <test@example.invalid>\nDescription: updater ownership fixture\n' > "$RUNNER_TEMP/package/DEBIAN/control"
+          printf 'managed fixture\n' > "$RUNNER_TEMP/package/usr/bin/dwshell"
+          dpkg-deb --build "$RUNNER_TEMP/package" "$RUNNER_TEMP/fixture.deb"
+          sudo dpkg -i "$RUNNER_TEMP/fixture.deb"
+          echo 'DWSHELL_TEST_DPKG_EXE=/usr/bin/dwshell' >> "$GITHUB_ENV"
+      - name: Native updater tests (including replacement of a running executable)
+        run: go test -race ./internal/update ./cmd/dwshell
+      - name: Real public release upgrade without a browser or display
+        shell: bash
+        env:
+          DISPLAY: ''
+          WAYLAND_DISPLAY: ''
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          expected=$(gh api repos/porech/dwshell/releases/latest --jq .tag_name)
+          mkdir -p "$RUNNER_TEMP/portable-upgrade"
+          exe="$RUNNER_TEMP/portable-upgrade/dwshell"
+          if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
+          go build -ldflags '-X main.version=0.0.1' -o "$exe" ./cmd/dwshell
+          "$exe" --config "$RUNNER_TEMP/update-test.json" update --disable
+          mkdir -p "$RUNNER_TEMP/no-browser-path"
+          isolated_path="$RUNNER_TEMP/no-browser-path"
+          # No browser executable/helper is available to the updating process.
+          PATH="$isolated_path" "$exe" --config "$RUNNER_TEMP/update-test.json" update --yes
+          grep -q '"disabled": true' "$RUNNER_TEMP/update-test.json.updates.json"
+          # Windows's detached helper must wait until the updating CLI exits.
+          for i in $(seq 1 30); do
+            result=$("$exe" --version 2>/dev/null || true)
+            if [[ "$result" != *0.0.1* && "$result" == dwshell* ]]; then break; fi
+            sleep 1
+          done
+          echo "$result"
+          [[ "$result" == dwshell* && "$result" != *0.0.1* ]]
+          [[ "$result" == "dwshell ${expected#v}"* ]]
+          test ! -f "$RUNNER_TEMP/update-test.json.updates.json.error"
+      - name: Build preview seed for testing the next release
+        shell: bash
+        run: |
+          mkdir -p preview
+          # Use the current stable base; it will offer the next stable release.
+          tag=$(git describe --tags --abbrev=0 2>/dev/null || echo v1.4.2)
+          ext=''; if [ "$RUNNER_OS" = Windows ]; then ext='.exe'; fi
+          go build -ldflags "-X main.version=${tag#v}" -o "preview/dwshell$ext" ./cmd/dwshell
+      - uses: actions/upload-artifact@v6
+        with:
+          name: updater-preview-${{ matrix.os }}
+          path: preview/*
+          retention-days: 14
