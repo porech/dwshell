@@ -227,8 +227,11 @@ func Check(ctx context.Context, client *http.Client, current string, p Preferenc
 // package manager happens to be installed. A portable copy remains portable.
 func ManagedCommand(exe, platform string, run func(string, ...string) bool) string {
 	lower := strings.ToLower(filepath.ToSlash(exe))
-	if strings.Contains(lower, "/caskroom/dwshell/") || strings.Contains(lower, "/cellar/dwshell/") {
+	if strings.Contains(lower, "/caskroom/dwshell/") {
 		return "brew upgrade --cask dwshell"
+	}
+	if strings.Contains(lower, "/cellar/dwshell/") {
+		return "brew upgrade dwshell"
 	}
 	if platform == "windows" {
 		if strings.Contains(lower, "/scoop/apps/dwshell/") {

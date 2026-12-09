@@ -131,7 +131,7 @@ func run() int {
 		return 0
 	}
 
-	if handled, code := automaticUpdates(os.Args[1:], command); handled {
+	if handled, code := automaticUpdates(ctx, os.Args[1:], command); handled {
 		return code
 	}
 

@@ -492,7 +492,7 @@ An agent actually named `update` remains accessible as `dwshell shell update`.
 ### Try the next release before merging
 
 The PR's `updater-native` CI jobs publish `updater-preview-*` artifacts (14-day
-retention). Extract the matching preview to a **separate writable folder**, not
+retention). Extract the matching preview (on Unix, `chmod +x dwshell`) to a **separate writable folder**, not
 over a package-managed install. It reports the current stable base version but
 includes the updater. When the next stable release is published, run
 `./dwshell update --check`, then `./dwshell update` (Windows: `./dwshell.exe`).

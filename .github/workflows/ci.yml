@@ -75,7 +75,9 @@ jobs:
           exe="$RUNNER_TEMP/portable-upgrade/dwshell"
           if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
           go build -ldflags '-X main.version=0.0.1' -o "$exe" ./cmd/dwshell
+          "$exe" --config "$RUNNER_TEMP/update-test.json" update --disable
           "$exe" --config "$RUNNER_TEMP/update-test.json" update --yes
+          grep -q '"disabled": true' "$RUNNER_TEMP/update-test.json.updates.json"
           # Windows's detached helper must wait until the updating CLI exits.
           for i in $(seq 1 30); do
             result=$("$exe" --version 2>/dev/null || true)

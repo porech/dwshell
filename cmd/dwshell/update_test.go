@@ -26,7 +26,7 @@ func TestUpdatePreferencesCLI(t *testing.T) {
 }
 func TestUpdateNeverInterceptsNoninteractiveCommands(t *testing.T) {
 	for _, cmd := range []string{"help", "version", "update", "list", "shell"} {
-		if handled, _ := automaticUpdates([]string{cmd}, cmd); handled {
+		if handled, _ := automaticUpdates(context.Background(), []string{cmd}, cmd); handled {
 			t.Fatal(cmd)
 		}
 	}

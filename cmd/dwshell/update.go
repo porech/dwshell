@@ -27,7 +27,7 @@ func updateConfig(args []string) string {
 
 // Automatic offers are interactive only. Scripts, JSON, help and version retain
 // their exact output/latency; startup errors never prevent a DWService command.
-func automaticUpdates(args []string, command string) (bool, int) {
+func automaticUpdates(ctx context.Context, args []string, command string) (bool, int) {
 	if command == "update" || command == "help" || command == "version" || command == "" || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stderr.Fd())) {
 		return false, 0
 	}
@@ -39,7 +39,7 @@ func automaticUpdates(args []string, command string) (bool, int) {
 	if os.Getenv("DWSHELL_NO_UPDATE") != "" {
 		return false, 0
 	}
-	code := runUpdate(context.Background(), []string{"--startup", "--config=" + updateConfig(args)})
+	code := runUpdate(ctx, []string{"--startup", "--config=" + updateConfig(args)})
 	if code == 10 {
 		return true, 0
 	}
@@ -110,9 +110,10 @@ func runUpdate(ctx context.Context, args []string) int {
 	if startup && prefs.Disabled {
 		return 0
 	}
-	// Manual checks/updates intentionally override skip and opt-out.
+	// Manual checks/updates bypass opt-outs without resetting saved preferences.
+	checkPrefs := prefs
 	if !startup {
-		prefs = update.Preferences{}
+		checkPrefs = update.Preferences{}
 	}
 	current := version
 	if current == "" {
@@ -133,7 +134,7 @@ func runUpdate(ctx context.Context, args []string) int {
 	if startup {
 		timeout = 3 * time.Second
 	}
-	offer, err := update.Check(ctx, update.HTTPClient(timeout), current, prefs)
+	offer, err := update.Check(ctx, update.HTTPClient(timeout), current, checkPrefs)
 	if err != nil {
 		if startup {
 			return 0
