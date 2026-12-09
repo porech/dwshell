@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -331,5 +332,56 @@ func TestNativeDpkgOwnership(t *testing.T) {
 	os.WriteFile(portable, before, 0755)
 	if command := Manager(portable); command != "" {
 		t.Fatal("portable copy mistaken for APT installation", command)
+	}
+}
+
+func TestGoInstallProvenance(t *testing.T) {
+	for _, tc := range []struct {
+		name, version, source, revision string
+		want                            bool
+	}{
+		{"module proxy go install", "v1.4.3", "", "", true},
+		{"tagged source build", "v1.4.3", "", "2cd02e4", false},
+		{"release archive with VCS", "v1.4.3", "archive", "2cd02e4", false},
+		{"release archive without VCS", "v1.4.3", "archive", "", false},
+		{"development", "(devel)", "", "", false},
+		{"pseudo-version", "v1.4.3-0.20261209163749-fdabeeb52025", "", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bi := &debug.BuildInfo{Main: debug.Module{Path: "github.com/porech/dwshell", Version: tc.version}}
+			if tc.revision != "" {
+				bi.Settings = []debug.BuildSetting{{Key: "vcs.revision", Value: tc.revision}}
+			}
+			if got := goInstalled(bi, tc.source); got != tc.want {
+				t.Fatalf("goInstalled=%v want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestOptionalTokenOnlyForExactAPI(t *testing.T) {
+	t.Setenv("DWSHELL_GITHUB_TOKEN", "test-token")
+	for _, url := range []string{API, repository + "/releases/download/v1.4.4/asset", "https://api.github.com/other", "https://example.invalid/"} {
+		c := &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+			want := ""
+			if url == API {
+				want = "Bearer test-token"
+			}
+			if got := r.Header.Get("Authorization"); got != want {
+				t.Fatalf("credential scope mismatch for %s", url)
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok")), Header: make(http.Header)}, nil
+		})}
+		if _, err := get(context.Background(), c, url, 10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req, _ := http.NewRequest("GET", "https://api.github.com/redirect", nil)
+	req.Header.Set("Authorization", "Bearer test-token")
+	if err := HTTPClient(time.Second).CheckRedirect(req, nil); err != nil {
+		t.Fatal(err)
+	}
+	if req.Header.Get("Authorization") != "" {
+		t.Fatal("credential forwarded on redirect")
 	}
 }

@@ -31,6 +31,22 @@ const API = "https://api.github.com/repos/porech/dwshell/releases/latest"
 const maxArchive = 64 << 20
 const maxBinary = 128 << 20
 
+// GoReleaser archives set this marker explicitly. A stable module version alone
+// does not prove go install: Go also records stable versions for tagged builds.
+var distribution string
+
+func goInstalled(bi *debug.BuildInfo, source string) bool {
+	if source == "archive" || bi == nil || bi.Main.Path != "github.com/porech/dwshell" || !Stable(bi.Main.Version) {
+		return false
+	}
+	for _, setting := range bi.Settings {
+		if setting.Key == "vcs.revision" && setting.Value != "" {
+			return false
+		}
+	}
+	return true
+}
+
 var stable = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func versionParts(v string) ([3]uint64, bool) {
@@ -178,6 +194,7 @@ func Select(r Release, current string, prefs Preferences, platform, arch string)
 
 func HTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		req.Header.Del("Authorization") // Never forward an optional API credential on redirects.
 		if len(via) >= 10 || req.URL.Scheme != "https" {
 			return fmt.Errorf("unsafe release redirect")
 		}
@@ -191,6 +208,13 @@ func get(ctx context.Context, client *http.Client, url string, max int64) ([]byt
 	}
 	req.Header.Set("User-Agent", "dwshell-updater")
 	req.Header.Set("Accept", "application/vnd.github+json")
+	// Optional for CI/shared-IP rate limits, never required for normal use. Send
+	// only to the exact release API endpoint, never to downloads or other hosts.
+	if url == API {
+		if token := os.Getenv("DWSHELL_GITHUB_TOKEN"); token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -270,7 +294,7 @@ func Executable() (string, error) {
 	return filepath.EvalSymlinks(exe)
 }
 func Manager(exe string) string {
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Path == "github.com/porech/dwshell" && Stable(bi.Main.Version) {
+	if bi, ok := debug.ReadBuildInfo(); ok && goInstalled(bi, distribution) {
 		return "go install github.com/porech/dwshell/cmd/dwshell@latest"
 	}
 	return ManagedCommand(exe, runtime.GOOS, func(program string, args ...string) bool {

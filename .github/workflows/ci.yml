@@ -40,7 +40,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Intel CI complements the native Apple Silicon release-upgrade test.
+        # Avoid the explicitly capacity-constrained macos-latest ARM pool.
+        os: [ubuntu-latest, macos-26-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -68,13 +70,14 @@ jobs:
           DISPLAY: ''
           WAYLAND_DISPLAY: ''
           GH_TOKEN: ${{ github.token }}
+          DWSHELL_GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           expected=$(gh api repos/porech/dwshell/releases/latest --jq .tag_name)
           mkdir -p "$RUNNER_TEMP/portable-upgrade"
           exe="$RUNNER_TEMP/portable-upgrade/dwshell"
           if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
-          go build -ldflags '-X main.version=0.0.1' -o "$exe" ./cmd/dwshell
+          go build -ldflags '-X main.version=0.0.1 -X github.com/porech/dwshell/internal/update.distribution=archive' -o "$exe" ./cmd/dwshell
           "$exe" --config "$RUNNER_TEMP/update-test.json" update --disable
           mkdir -p "$RUNNER_TEMP/no-browser-path"
           isolated_path="$RUNNER_TEMP/no-browser-path"
@@ -98,7 +101,7 @@ jobs:
           # Use the current stable base; it will offer the next stable release.
           tag=$(git describe --tags --abbrev=0 2>/dev/null || echo v1.4.2)
           ext=''; if [ "$RUNNER_OS" = Windows ]; then ext='.exe'; fi
-          go build -ldflags "-X main.version=${tag#v}" -o "preview/dwshell$ext" ./cmd/dwshell
+          go build -ldflags "-X main.version=${tag#v} -X github.com/porech/dwshell/internal/update.distribution=archive" -o "preview/dwshell$ext" ./cmd/dwshell
       - uses: actions/upload-artifact@v6
         with:
           name: updater-preview-${{ matrix.os }}
