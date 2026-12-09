@@ -58,7 +58,11 @@ try {
 	if err := os.WriteFile(script, []byte(body), 0600); err != nil {
 		return err
 	}
-	c := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script)
+	system, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+	c := exec.Command(filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script)
 	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
 	if err := c.Start(); err != nil {
 		return err

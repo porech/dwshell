@@ -232,6 +232,7 @@ func TestInstallRejectsTampering(t *testing.T) {
 // Runs the native replacement path, including Windows's post-exit helper,
 // without touching the actual test executable or any user installation.
 func TestNativeReplacement(t *testing.T) {
+	t.Setenv("PATH", "")
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "portable")
 	original, err := os.ReadFile(os.Args[0])

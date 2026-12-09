@@ -78,9 +78,6 @@ jobs:
           "$exe" --config "$RUNNER_TEMP/update-test.json" update --disable
           mkdir -p "$RUNNER_TEMP/no-browser-path"
           isolated_path="$RUNNER_TEMP/no-browser-path"
-          if [ "$RUNNER_OS" = Windows ]; then
-            isolated_path=$(cygpath -w "$WINDIR/System32/WindowsPowerShell/v1.0")
-          fi
           # No browser executable/helper is available to the updating process.
           PATH="$isolated_path" "$exe" --config "$RUNNER_TEMP/update-test.json" update --yes
           grep -q '"disabled": true' "$RUNNER_TEMP/update-test.json.updates.json"
