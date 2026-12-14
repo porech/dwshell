@@ -17,22 +17,6 @@ import (
 	"testing"
 )
 
-func TestSCF(t *testing.T) {
-	// Synthetic vector: token "0123456789" (len 10); value is token[idx%10] for
-	// each fixed SCF index.
-	got := scf("0123456789")
-	want := "67435839711581615226944"
-	if got != want {
-		t.Fatalf("scf = %q, want %q", got, want)
-	}
-	if len(scf("anytokenlongerthan86characters________________________________________________________________")) != len(scfIndexes) {
-		t.Fatal("scf length must equal number of indexes")
-	}
-	if scf("") != "" {
-		t.Fatal("scf of empty string must be empty")
-	}
-}
-
 func TestEncryptTokenRoundTrip(t *testing.T) {
 	// Act as the server: generate a P-256 key, hand its SPKI to encryptToken,
 	// then decrypt what the client produced and confirm it matches.
@@ -47,12 +31,9 @@ func TestEncryptTokenRoundTrip(t *testing.T) {
 	serverSPKIB64 := base64.StdEncoding.EncodeToString(serverSPKI)
 
 	payload := map[string]any{"type": "login", "step": "user", "username": "someone@example.com"}
-	tokenJSON, scfVal, err := encryptToken(payload, serverSPKIB64)
+	tokenJSON, err := encryptToken(payload, serverSPKIB64)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if scfVal != scf(tokenJSON) {
-		t.Fatal("returned scf does not match token")
 	}
 
 	var tok encryptedToken

@@ -30,9 +30,9 @@ func TestPostAuthCurrentSCFProtocol(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := &LoginConfig{RequestURL: server.URL + "/"}
+	cfg := &LoginConfig{RequestURL: server.URL + "/", SCF: &SCFProtocol{field: field, indexes: []int{86, 17, 4, 23, 15, 18, 13, 9, 7, 21, 71, 35, 8, 31, 6, 11, 5, 2, 12, 26, 9, 24, 4}}}
 	response, err := postAuth(context.Background(), server.Client(), cfg,
-		"login", "user", token, scf(token), nil)
+		"login", "user", token, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

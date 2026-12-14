@@ -5,10 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // LoginPageURL is the entry point served by DWService.
@@ -17,6 +17,8 @@ const LoginPageURL = "https://access.dwservice.net/login.dw"
 // LoginConfig holds the values dwshell needs from the login page. The server's
 // ECDH public key rotates, so this must be fetched live before each login.
 type LoginConfig struct {
+	SCF          *SCFProtocol
+	DistrID      json.RawMessage
 	ServerKeyB64 string // cryptAlgorithmAccept[0].importKey.keyData (SPKI, P-256)
 	BaseURL      string // e.g. https://access.dwservice.net/
 	RequestURL   string // authentication endpoint base
@@ -37,8 +39,9 @@ var hexBlobRe = regexp.MustCompile(`dwsInitDecodeHex\(\s*((?:'[0-9a-f]+'|"[0-9a-
 var hexPartRe = regexp.MustCompile(`['"]([0-9a-f]+)['"]`)
 
 type rawLoginConfig struct {
-	BaseURL              string `json:"baseUrl"`
-	RequestURL           string `json:"requestUrl"`
+	DistrID              json.RawMessage `json:"distrId"`
+	BaseURL              string          `json:"baseUrl"`
+	RequestURL           string          `json:"requestUrl"`
 	CryptAlgorithmAccept []struct {
 		ImportKey struct {
 			KeyData string `json:"keyData"`
@@ -48,20 +51,24 @@ type rawLoginConfig struct {
 
 // FetchLoginConfig loads the login page and extracts the crypto config.
 func FetchLoginConfig(ctx context.Context, client *http.Client) (*LoginConfig, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, LoginPageURL+"?localeid=en", nil)
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	body, err := fetchPublic(ctx, client, LoginPageURL+"?localeid=en", 1<<20)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := client.Do(req)
+	cfg, err := parseLoginConfig(body)
 	if err != nil {
-		return nil, fmt.Errorf("fetch login page: %w", err)
+		return nil, &ProtocolError{"invalid login configuration"}
 	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	if !officialURL(cfg.BaseURL) || !officialURL(cfg.AuthURL()) {
+		return nil, &ProtocolError{"untrusted authentication origin"}
+	}
+	cfg.SCF, err = fetchSCF(ctx, client, cfg.DistrID)
 	if err != nil {
 		return nil, err
 	}
-	return parseLoginConfig(body)
+	return cfg, nil
 }
 
 func parseLoginConfig(html []byte) (*LoginConfig, error) {
@@ -89,6 +96,7 @@ func parseLoginConfig(html []byte) (*LoginConfig, error) {
 		return nil, fmt.Errorf("server crypto key not present in config")
 	}
 	return &LoginConfig{
+		DistrID:      rc.DistrID,
 		ServerKeyB64: rc.CryptAlgorithmAccept[0].ImportKey.KeyData,
 		BaseURL:      rc.BaseURL,
 		RequestURL:   rc.RequestURL,
