@@ -155,6 +155,23 @@ sign-in on a trusted device (device 2FA). A registered trusted device refreshes
 the session without any of this. To supply a code non-interactively, see
 [Environment variables](#environment-variables).
 
+### Authentication protocol updates
+
+Before a new login or trusted-device refresh, dwshell fetches the official login
+configuration, its distribution manifest and the current access bundle over
+HTTPS. It extracts only the SCF field name and literal checksum indexes using
+a restricted parser; it never runs downloaded JavaScript and needs no browser
+or graphical environment. Metadata is fetched fresh once per authentication
+attempt (20-second total deadline, bounded responses), not on every command
+that reuses a valid session. There is no persistent protocol cache to go stale.
+
+Rotating the field or index sequence no longer requires a new release. An
+unknown algorithm fails closed with `DWService auth protocol: ...`, rather than
+claiming your password expired. Authentication steps are not automatically
+replayed: a subsequent invocation fetches fresh metadata. Password/2FA prompts
+and trusted-device credentials retain their existing semantics. The parser
+supports the observed concatenation grammar, not arbitrary future JavaScript.
+
 ### Commands
 
 | Command | Description |

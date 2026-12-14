@@ -188,6 +188,10 @@ func (c *Client) Session(ctx context.Context) (*session.Session, error) {
 		}
 		boot, err := auth.LoginTrustedDevice(ctx, c.http, cfg, td)
 		if err != nil {
+			var protocol *auth.ProtocolError
+			if errors.As(err, &protocol) {
+				return nil, err
+			}
 			return nil, fmt.Errorf("%w (trusted-device refresh failed: %v)", ErrNeedLogin, err)
 		}
 		if err := c.persistSession(ctx, boot); err != nil {

@@ -67,14 +67,14 @@ func RemoveTrustedDevice(ctx context.Context, client *http.Client, cfg *LoginCon
 	if err != nil {
 		return err
 	}
-	tok, scfVal, err := encryptToken(map[string]any{
+	tok, err := encryptToken(map[string]any{
 		"type": "device", "step": "user",
 		"id": td.ID, "auth": auth, "removeDevice": true,
 	}, cfg.ServerKeyB64)
 	if err != nil {
 		return err
 	}
-	_, err = postAuth(ctx, client, cfg, "device", "user", tok, scfVal, nil)
+	_, err = postAuth(ctx, client, cfg, "device", "user", tok, nil)
 	return err
 }
 
@@ -97,7 +97,7 @@ func LoginTrustedDevice(ctx context.Context, client *http.Client, cfg *LoginConf
 	if err != nil {
 		return nil, err
 	}
-	tok, scfVal, err := encryptToken(map[string]any{
+	tok, err := encryptToken(map[string]any{
 		"type": "device", "step": "user",
 		"id": td.ID, "auth": auth,
 		"sessionKey": sessionKey,
@@ -105,7 +105,7 @@ func LoginTrustedDevice(ctx context.Context, client *http.Client, cfg *LoginConf
 	if err != nil {
 		return nil, err
 	}
-	resp, err := postAuth(ctx, client, cfg, "device", "user", tok, scfVal, nil)
+	resp, err := postAuth(ctx, client, cfg, "device", "user", tok, nil)
 	if err != nil {
 		return nil, err
 	}

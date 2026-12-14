@@ -42,12 +42,15 @@ func (e *authError) Error() string { return e.msg }
 func (e *authError) Message() string { return e.msg }
 
 // postAuth sends one authentication.dw step and returns the decoded JSON.
-func postAuth(ctx context.Context, client *http.Client, cfg *LoginConfig, typ, step, tokenJSON, scfVal string, extra url.Values) (map[string]any, error) {
+func postAuth(ctx context.Context, client *http.Client, cfg *LoginConfig, typ, step, tokenJSON string, extra url.Values) (map[string]any, error) {
 	form := url.Values{}
 	form.Set("type", typ)
 	form.Set("step", step)
 	form.Set("token", tokenJSON)
-	form.Set(scfFieldName, scfVal)
+	if cfg.SCF == nil || cfg.SCF.field == "" || len(cfg.SCF.indexes) == 0 {
+		return nil, &ProtocolError{"SCF metadata not loaded"}
+	}
+	form.Set(cfg.SCF.field, cfg.SCF.checksum(tokenJSON))
 	for k, vs := range extra {
 		for _, v := range vs {
 			form.Add(k, v)
@@ -58,21 +61,30 @@ func postAuth(ctx context.Context, client *http.Client, cfg *LoginConfig, typ, s
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := client.Do(req)
+	resp, err := officialClient(client).Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("auth request: %w", err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, &ProtocolError{fmt.Sprintf("authentication HTTP %d", resp.StatusCode)}
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
 	if err != nil {
 		return nil, err
 	}
+	if len(body) > 1<<20 {
+		return nil, &ProtocolError{"authentication response too large"}
+	}
 	var out map[string]any
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, fmt.Errorf("decode auth response: %w (body: %.200s)", err, body)
+		return nil, &ProtocolError{"invalid authentication response"}
 	}
 	if s, _ := out["status"].(string); s == "error" {
 		msg, _ := out["message"].(string)
+		if msg == "#INVALIDTOKEN" {
+			return out, &ProtocolError{"server rejected token; refresh public metadata on the next authentication attempt (no credential replay)"}
+		}
 		return out, &authError{msg: msg}
 	}
 	return out, nil
@@ -80,11 +92,11 @@ func postAuth(ctx context.Context, client *http.Client, cfg *LoginConfig, typ, s
 
 // encryptAndPost encrypts a payload and posts it as one login step.
 func encryptAndPost(ctx context.Context, client *http.Client, cfg *LoginConfig, typ, step string, payload map[string]any) (map[string]any, error) {
-	tok, scfVal, err := encryptToken(payload, cfg.ServerKeyB64)
+	tok, err := encryptToken(payload, cfg.ServerKeyB64)
 	if err != nil {
 		return nil, err
 	}
-	return postAuth(ctx, client, cfg, typ, step, tok, scfVal, nil)
+	return postAuth(ctx, client, cfg, typ, step, tok, nil)
 }
 
 // credentialStep sends a credential-bearing login step (password or a 2FA code)
